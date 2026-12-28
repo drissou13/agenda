@@ -60,7 +60,7 @@ def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille"
             )
 
         payload = {
-            "username": "Marseille Culture",
+            "username": "Alexandre Toursky",
             "embeds": [
                 {
                     "title": titre,
