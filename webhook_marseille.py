@@ -32,7 +32,7 @@ def charger_evenements(categorie: str | None = None) -> list[dict]:
 def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille", limite: int = 10) -> None:
     if not events:
         payload = {
-            "username": "Marseille Culture",
+            "username": "Alexandre Toursky",
             "embeds": [
                 {
                     "title": titre,
