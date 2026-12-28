@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,7 +30,7 @@ def charger_evenements(categorie: str | None = None) -> list[dict]:
     return events
 
 
-def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille", limite: int = 10) -> None:
+def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille", taille_paquet: int = 10) -> None:
     if not events:
         payload = {
             "username": "Marseille Culture",
@@ -41,9 +42,20 @@ def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille"
                 }
             ],
         }
-    else:
+        resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
+        resp.raise_for_status()
+        print(f"Envoyé avec succès (HTTP {resp.status_code}).")
+        return
+
+    # Découpe en paquets pour contourner la limite Discord (25 fields max / embed)
+    total = len(events)
+    for i in range(0, total, taille_paquet):
+        lot = events[i : i + taille_paquet]
+        page = (i // taille_paquet) + 1
+        nb_pages = (total + taille_paquet - 1) // taille_paquet
+
         fields = []
-        for ev in events[:limite]:
+        for ev in lot:
             emoji = EMOJIS.get(ev.get("categorie", ""), "📌")
             url = ev.get("url", "")
             lien = f"[Voir la fiche]({url})" if url.startswith("http") else "Lien indisponible"
@@ -63,8 +75,8 @@ def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille"
             "username": "Marseille Culture",
             "embeds": [
                 {
-                    "title": titre,
-                    "description": f"{len(events)} événement(s) trouvé(s) (affichage des {min(len(events), limite)} premiers).",
+                    "title": f"{titre} ({page}/{nb_pages})" if nb_pages > 1 else titre,
+                    "description": f"{total} événement(s) au total." if page == 1 else "",
                     "color": 0x0E7C7B,
                     "fields": fields,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -73,11 +85,12 @@ def envoyer_webhook(events: list[dict], titre: str = "Agenda Culturel Marseille"
             ],
         }
 
-    resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
-    resp.raise_for_status()
-    print(f"Envoyé avec succès (HTTP {resp.status_code}).")
+        resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
+        resp.raise_for_status()
+        print(f"Lot {page}/{nb_pages} envoyé avec succès (HTTP {resp.status_code}).")
+        time.sleep(1)  # Petite pause pour éviter le rate-limit Discord
 
 
 if __name__ == "__main__":
     evenements = charger_evenements()
-    envoyer_webhook(evenements, limite=10)
+    envoyer_webhook(evenements, taille_paquet=10)
